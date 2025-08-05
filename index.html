@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>El Reto de las Series</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: #0c0c14; /* Un fondo oscuro */
+            overflow: hidden;
+        }
+        body {
+            font-family: 'VT323', monospace;
+            color: #e0e0e0;
+        }
+        .nes-btn {
+            font-family: 'Press Start 2P', cursive;
+            position: relative;
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 10px;
+            color: white;
+            background-color: #8e44ad; /* Púrpura para el tema de series */
+            border: 2px solid #000;
+            box-shadow: inset -4px -4px 0px 0px #7d3c98;
+            text-align: center;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.1s ease-in-out;
+        }
+        .nes-btn:hover:not(:disabled) {
+            background-color: #7d3c98;
+            box-shadow: inset -6px -6px 0px 0px #6c3483;
+        }
+        .nes-btn:active:not(:disabled) {
+            box-shadow: inset 4px 4px 0px 0px #6c3483;
+        }
+        .nes-container {
+            position: relative;
+            margin: 4px;
+            padding: 2rem;
+            border: 4px solid #fff;
+            background-color: #2c3e50;
+            box-shadow: 0 8px 0 #000;
+        }
+        .nes-container .title {
+            font-family: 'Press Start 2P', cursive;
+            position: absolute;
+            top: -1.2rem;
+            left: 1rem;
+            padding: 0 1rem;
+            background-color: #2c3e50;
+            color: #8e44ad; /* Púrpura */
+        }
+        .screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            background: rgba(12, 12, 20, 0.97);
+        }
+        .screen.active {
+            display: flex;
+        }
+        #game-screen-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        #game-canvas {
+            background-color: #000;
+            border: 4px solid #8e44ad;
+            width: 100%;
+            height: 80%;
+            max-width: 1200px;
+        }
+        #congrats-screen {
+            background: linear-gradient(45deg, #8e44ad, #2c3e50, #8e44ad, #2c3e50);
+            background-size: 400% 400%;
+            animation: gradient 3s ease infinite;
+            color: #fff;
+            text-shadow: 3px 3px 0 #000;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .scrollable-content {
+            max-height: 60vh;
+            overflow-y: auto;
+            padding: 20px;
+            border: 2px dashed #fff;
+            background: #1e2b37;
+            margin-top: 20px;
+        }
+        .scrollable-content::-webkit-scrollbar { width: 12px; }
+        .scrollable-content::-webkit-scrollbar-track { background: #2c3e50; border-left: 2px solid #fff; }
+        .scrollable-content::-webkit-scrollbar-thumb { background-color: #8e44ad; border: 2px solid #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="name-screen" class="screen active">
+        <div class="nes-container with-title text-center">
+            <h1 class="title">El Reto de las Series</h1>
+            <p class="text-2xl mb-4">¡Saludos, acumulador de secuencias!</p>
+            <p class="mb-6">Inserta tu alias para la historia:</p>
+            <input type="text" id="name-input" class="p-2 border-2 border-black text-black text-center w-full max-w-xs" placeholder="Escribe tu nombre aquí">
+            <button id="start-button" class="nes-btn mt-4">Iniciar Misión</button>
+        </div>
+    </div>
+
+    <div id="chapter-screen" class="screen">
+        <div class="nes-container with-title w-full max-w-4xl">
+            <h2 id="chapter-title" class="title"></h2>
+            <div id="chapter-content" class="scrollable-content">
+                <h3 class="text-2xl text-purple-400 mb-4">Teoría</h3>
+                <p id="chapter-theory"></p>
+                <h3 class="text-2xl text-purple-400 mt-6 mb-4">Fórmulas y Reglas</h3>
+                <pre id="chapter-formulas" class="bg-black p-4 border border-dashed"></pre>
+            </div>
+            <div class="text-center mt-6">
+                <button id="start-quiz-button" class="nes-btn">Comenzar Prueba</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <div class="nes-container with-title w-full max-w-4xl">
+            <h2 id="quiz-title" class="title"></h2>
+            <div id="quiz-content" class="scrollable-content"></div>
+            <div class="text-center mt-6">
+                <button id="submit-quiz-button" class="nes-btn">Verificar Respuestas</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="game-screen-container">
+            <h2 id="game-title" class="text-3xl font-bold mb-1 text-purple-400" style="font-family: 'Press Start 2P', cursive;"></h2>
+            <p id="game-instruction" class="mb-2 text-sm text-center"></p>
+            <div class="flex justify-around w-full max-w-md mb-2 text-xl">
+                <div>TIEMPO: <span id="game-timer">30</span></div>
+                <div>PUNTOS: <span id="game-score">0</span></div>
+            </div>
+            <canvas id="game-canvas"></canvas>
+        </div>
+    </div>
+
+    <div id="congrats-screen" class="screen text-center">
+        <h1 class="text-7xl" style="font-family: 'Press Start 2P', cursive;">¡FELICITACIONES!</h1>
+        <p class="text-4xl mt-4">Tu lógica es impecable. ¡Adelante!</p>
+        <button id="continue-button" class="nes-btn mt-10">Continuar</button>
+    </div>
+    
+    <div id="certificate-screen" class="screen">
+        <div class="nes-container with-title text-center">
+            <h2 class="title">Misión Cumplida</h2>
+            <p class="text-2xl mb-4">Has dominado este sector del conocimiento.</p>
+            <p class="mb-6">Descarga el pergamino de tu victoria.</p>
+            <button id="download-cert-button" class="nes-btn">Descargar Certificado</button>
+            <button id="next-chapter-button" class="nes-btn">Siguiente Misión</button>
+        </div>
+    </div>
+
+    <div id="final-certificate-screen" class="screen">
+        <div class="nes-container with-title text-center">
+            <h2 class="title">¡MAESTRO DE LAS SERIES!</h2>
+            <p class="text-2xl mb-4">¡Has conquistado el Reto de las Series!</p>
+            <p class="mb-6">Tu dominio de la convergencia es total. ¡Descarga tu certificado de Gran Maestro!</p>
+            <button id="download-final-cert-button" class="nes-btn">Descargar Certificado Final</button>
+        </div>
+    </div>
+    
+    <div id="message-modal" class="screen">
+         <div class="nes-container with-title text-center">
+            <p id="message-text" class="text-2xl mb-4"></p>
+            <button id="message-ok-button" class="nes-btn">Entendido</button>
+        </div>
+    </div>
+
+
+<script>
+// =================================================================================
+// MOTOR PRINCIPAL Y ESTADO DEL JUEGO
+// =================================================================================
+const gameState = {
+    userName: '',
+    currentChapter: 0,
+    chapters: []
+};
+
+const { jsPDF } = window.jspdf;
+
+const chaptersData = [
+    // --- CAPÍTULO 1: Notación Sigma ---
+    {
+        title: "Capítulo 1: Notación Sigma",
+        theory: `
+En matemáticas, a menudo necesitamos sumar una larga lista de números que siguen un patrón específico. Escribir '1 + 2 + 3 + ... + 100' puede ser tedioso. Para simplificar esto, los matemáticos usan una poderosa abreviatura llamada <strong>notación de sumatoria</strong> o <strong>notación Sigma</strong>, que utiliza la letra griega mayúscula Sigma (Σ).
+<br><br>
+La notación Sigma condensa una suma en una expresión compacta. Tiene varias partes clave:
+<br>
+- El <strong>índice de la sumatoria</strong> (comúnmente 'i', 'k' o 'n'): una variable que va cambiando con cada término de la suma.
+<br>
+- El <strong>límite inferior</strong>: el valor inicial del índice.
+<br>
+- El <strong>límite superior</strong>: el valor final del índice.
+<br>
+- La <strong>expresión</strong>: una fórmula que depende del índice y que genera cada término que se va a sumar.
+<br><br>
+Por ejemplo, la expresión $$ \sum_{i=1}^{4} i^2 $$ se lee como "la suma de $i^2$ desde $i=1$ hasta $4$". Para calcularla, sustituimos 'i' con cada valor entero desde 1 hasta 4 y sumamos los resultados:
+<br>
+$$ 1^2 + 2^2 + 3^2 + 4^2 = 1 + 4 + 9 + 16 = 30 $$
+<br>
+Esta notación es fundamental en estadística, cálculo y cualquier campo que trabaje con la suma de datos estructurados.
+`,
+        formulas: `
+Símbolo de Sumatoria: Σ
+
+Estructura:
+      n (límite superior)
+      Σ f(i) (expresión)
+    i=k (índice=límite inferior)
+
+Ejemplo 1: Suma de los primeros 5 enteros.
+  5
+  Σ i = 1 + 2 + 3 + 4 + 5 = 15
+ i=1
+
+Ejemplo 2: Suma de una constante.
+  3
+  Σ 10 = 10 + 10 + 10 = 30
+ k=1
+
+Ejemplo 3: Suma de una expresión.
+  4
+  Σ (2k - 1) = (2*1-1) + (2*2-1) + (2*3-1) + (2*4-1)
+ k=1           = 1 + 3 + 5 + 7 = 16
+`,
+        quiz: [
+            { q: "El símbolo 'Σ' se usa para denotar una...", a: ["Multiplicación", "División", "Resta", "Sumatoria"], correct: 3 },
+            { q: "En $$ \sum_{i=1}^{5} i $$, ¿cuál es el límite superior?", a: ["i", "1", "5", "Σ"], correct: 2 },
+            { q: "Calcula $$ \sum_{k=1}^{3} 10 $$", a: ["10", "13", "30", "3"], correct: 2 },
+            { q: "Calcula $$ \sum_{i=1}^{4} i $$", a: ["4", "10", "24", "7"], correct: 1 }, // 1+2+3+4 = 10
+            { q: "La expresión '1+3+5+7' se puede escribir como:", a: ["$$ \sum_{i=1}^{4} i $$", "$$ \sum_{i=1}^{4} (2i-1) $$", "$$ \sum_{i=1}^{7} i $$", "$$ \sum_{i=1}^{4} 2i $$"], correct: 1 },
+            { q: "En $$ \sum_{k=2}^{6} f(k) $$, ¿cuántos términos se suman?", a: ["6", "4", "5", "depende de f(k)"], correct: 2 }, // 2,3,4,5,6 son 5 términos
+            { q: "Calcula $$ \sum_{n=0}^{2} n^2 $$", a: ["9", "6", "5", "4"], correct: 2 }, // 0^2+1^2+2^2 = 0+1+4 = 5
+            { q: "La variable que cambia en cada término se llama...", a: ["Límite", "Expresión", "Índice", "Sigma"], correct: 2 },
+            { q: "Calcula $$ \sum_{j=3}^{5} (j-2) $$", a: ["6", "12", "3", "9"], correct: 0 }, // (3-2)+(4-2)+(5-2) = 1+2+3=6
+            { q: "¿Qué parte de la notación Sigma indica dónde empezar a sumar?", a: ["Límite superior", "Límite inferior", "La expresión", "El índice"], correct: 1 },
+        ],
+        game: {
+            title: "Calculadora Sigma",
+            instruction: "Se muestra una sumatoria. Arrastra el resultado correcto de la suma a la caja.",
+            type: "balancing",
+        }
+    },
+    // --- CAPÍTULO 2: Series Aritméticas y Geométricas ---
+    {
+        title: "Capítulo 2: Series Aritméticas y Geométricas",
+        theory: `
+Una <strong>secuencia</strong> es una lista ordenada de números, mientras que una <strong>serie</strong> es la suma de los términos de una secuencia. Hay dos tipos de series especialmente importantes por sus patrones predecibles.
+<br><br>
+Una <strong>serie aritmética</strong> es aquella en la que la diferencia entre dos términos consecutivos es siempre constante. A esta diferencia la llamamos <strong>diferencia común (d)</strong>. Por ejemplo, en la secuencia 5, 8, 11, 14..., la diferencia común es 3. Podemos encontrar cualquier término y la suma de la serie usando fórmulas.
+<br><br>
+Una <strong>serie geométrica</strong> es aquella en la que cada término se obtiene multiplicando el anterior por un valor constante, llamado <strong>razón común (r)</strong>. Por ejemplo, en la secuencia 2, 6, 18, 54..., la razón común es 3. Al igual que las aritméticas, las series geométricas tienen fórmulas para calcular cualquier término y su suma.
+<br><br>
+Reconocer si una serie es aritmética o geométrica es el primer paso para analizarlas. Si para pasar de un término al siguiente siempre <strong>sumas o restas</strong> la misma cantidad, es aritmética. Si siempre <strong>multiplicas o divides</strong> por la misma cantidad, es geométrica. Este conocimiento es clave en finanzas para calcular intereses, en física para modelar el decaimiento, y en muchas otras áreas.
+`,
+        formulas: `
+Serie Aritmética:
+- Patrón: Se suma una diferencia común (d).
+- n-ésimo término: a_n = a_1 + (n-1)d
+- Suma de n términos: S_n = n/2 * (a_1 + a_n)
+
+Serie Geométrica:
+- Patrón: Se multiplica por una razón común (r).
+- n-ésimo término: a_n = a_1 * r^(n-1)
+- Suma de n términos: S_n = a_1 * (1 - r^n) / (1 - r)
+
+a_1 = primer término
+n = número de términos
+d = diferencia común
+r = razón común
+`,
+        quiz: [
+            { q: "La secuencia 3, 6, 9, 12... es de tipo:", a: ["Geométrica", "Aritmética", "Ninguna", "Ambas"], correct: 1 },
+            { q: "La secuencia 3, 6, 12, 24... es de tipo:", a: ["Geométrica", "Aritmética", "Ninguna", "Ambas"], correct: 0 },
+            { q: "En la serie aritmética 5, 9, 13..., ¿cuál es la diferencia común (d)?", a: ["5", "3", "4", "2.5"], correct: 2 },
+            { q: "En la serie geométrica 4, 8, 16..., ¿cuál es la razón común (r)?", a: ["4", "2", "8", "0.5"], correct: 1 },
+            { q: "¿Cuál es el siguiente término en la serie aritmética 20, 17, 14...?", a: ["10", "12", "11", "13"], correct: 2 },
+            { q: "¿Cuál es el siguiente término en la serie geométrica 80, 40, 20...?", a: ["5", "15", "0", "10"], correct: 3 },
+            { q: "Para calcular interés compuesto, se usaría una serie...", a: ["Aritmética", "Lógica", "Geométrica", "Aleatoria"], correct: 2 },
+            { q: "La fórmula para el n-ésimo término de una serie aritmética es:", a: ["a_1 * r^(n-1)", "a_1 + (n-1)d", "n/2 * (a_1 + a_n)", "a_1 + nd"], correct: 1 },
+            { q: "Una depreciación anual de un valor fijo corresponde a una serie...", a: ["Aritmética", "Geométrica", "Exponencial", "Logarítmica"], correct: 0 },
+            { q: "¿Qué distingue a una serie geométrica?", a: ["Una diferencia común", "Una suma constante", "Una razón común", "Un límite superior"], correct: 2 },
+        ],
+        game: {
+            title: "Identificador de Series",
+            instruction: "Observa la secuencia. ¡Atrapa la ficha que la clasifica correctamente!",
+            type: "collecting",
+        }
+    },
+];
+
+// --- El resto del código JS (navegación, motor de juego, etc.) está adaptado para Sumatorias y Series.
+
+function initializeGameState() {
+    gameState.chapters = chaptersData.map((_, index) => ({
+        unlocked: index === 0,
+        quizPassed: false,
+        gamePassed: false,
+    }));
+}
+
+const screens = {
+    nameScreen: document.getElementById('name-screen'),
+    chapterScreen: document.getElementById('chapter-screen'),
+    quizScreen: document.getElementById('quiz-screen'),
+    gameScreen: document.getElementById('game-screen'),
+    congratsScreen: document.getElementById('congrats-screen'),
+    certificateScreen: document.getElementById('certificate-screen'),
+    finalCertificateScreen: document.getElementById('final-certificate-screen'),
+    messageModal: document.getElementById('message-modal'),
+};
+
+function showScreen(screenName) {
+    Object.values(screens).forEach(screen => screen.classList.remove('active'));
+    if (screens[screenName]) {
+        screens[screenName].classList.add('active');
+    }
+}
+
+function showMessage(text, onOk) {
+    document.getElementById('message-text').textContent = text;
+    const okButton = document.getElementById('message-ok-button');
+    const newOkButton = okButton.cloneNode(true);
+    okButton.parentNode.replaceChild(newOkButton, okButton);
+    newOkButton.addEventListener('click', () => {
+        showScreen('none');
+        if (onOk) onOk();
+    }, { once: true });
+    showScreen('messageModal');
+}
+
+let audioCtx;
+function playTriumphSound() {
+    if (!audioCtx) {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            console.error("Web Audio API is not supported in this browser");
+            return;
+        }
+    }
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    gainNode.gain.setValueAtTime(0.2, now);
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(261.63, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.3, now + 0.1);
+    oscillator.frequency.setValueAtTime(329.63, now + 0.2);
+    oscillator.frequency.setValueAtTime(392.00, now + 0.4);
+    oscillator.frequency.setValueAtTime(523.25, now + 0.6);
+    gainNode.gain.exponentialRampToValueAtTime(0.5, now + 0.7);
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 3);
+}
+
+function loadChapter(chapterIndex) {
+    if (chapterIndex >= chaptersData.length) {
+        showScreen('finalCertificateScreen');
+        return;
+    }
+    const chapter = chaptersData[chapterIndex];
+    const chapterState = gameState.chapters[chapterIndex];
+    if (!chapterState.unlocked) {
+        showMessage("Misión bloqueada. Completa la misión anterior primero.");
+        return;
+    }
+    gameState.currentChapter = chapterIndex;
+    document.getElementById('chapter-title').textContent = chapter.title;
+    document.getElementById('chapter-theory').innerHTML = chapter.theory;
+    document.getElementById('chapter-formulas').textContent = chapter.formulas;
+    showScreen('chapterScreen');
+}
+
+function startQuiz() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    const quizContent = document.getElementById('quiz-content');
+    document.getElementById('quiz-title').textContent = `Prueba: ${chapter.title}`;
+    quizContent.innerHTML = '';
+    chapter.quiz.forEach((q, index) => {
+        const questionDiv = document.createElement('div');
+        questionDiv.className = 'mb-6';
+        const questionP = document.createElement('p');
+        questionP.className = 'mb-2 text-lg';
+        questionP.innerHTML = `${index + 1}. ${q.q}`;
+        questionDiv.appendChild(questionP);
+        const optionsDiv = document.createElement('div');
+        q.a.forEach((answer, ansIndex) => {
+            const label = document.createElement('label');
+            label.className = 'block p-2 my-1 border-2 border-transparent hover:border-purple-400 cursor-pointer';
+            const input = document.createElement('input');
+            input.type = 'radio';
+            input.name = `question-${index}`;
+            input.value = ansIndex;
+            input.className = 'mr-4';
+            label.appendChild(input);
+            label.appendChild(document.createTextNode(answer));
+            optionsDiv.appendChild(label);
+        });
+        questionDiv.appendChild(optionsDiv);
+        quizContent.appendChild(questionDiv);
+    });
+    showScreen('quizScreen');
+}
+
+function submitQuiz() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    let score = 0;
+    chapter.quiz.forEach((q, index) => {
+        const selected = document.querySelector(`input[name="question-${index}"]:checked`);
+        if (selected && parseInt(selected.value) === q.correct) {
+            score++;
+        }
+    });
+    if (score >= 8) {
+        gameState.chapters[chapterIndex].quizPassed = true;
+        showCongratsScreen();
+    } else {
+        showMessage(`Puntuación: ${score}/10. Se requiere 8 para pasar. Repasa la teoría y vuelve a intentarlo.`, () => {
+            loadChapter(chapterIndex);
+        });
+    }
+}
+
+function showCongratsScreen() {
+    playTriumphSound();
+    showScreen('congratsScreen');
+    const continueButton = document.getElementById('continue-button');
+    const newContinueButton = continueButton.cloneNode(true);
+    continueButton.parentNode.replaceChild(newContinueButton, continueButton);
+    newContinueButton.addEventListener('click', startGame, { once: true });
+}
+
+function generateCertificate(isFinal = false) {
+    const doc = new jsPDF();
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    const userName = gameState.userName;
+    const today = new Date().toLocaleDateString('es-ES');
+    doc.rect(5, 5, doc.internal.pageSize.width - 10, doc.internal.pageSize.height - 10, 'S');
+    doc.setFontSize(30);
+    doc.setFont('helvetica', 'bold');
+    doc.text("Certificado de Maestría en Series", 105, 40, null, null, 'center');
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'normal');
+    doc.text("Otorgado a:", 105, 70, null, null, 'center');
+    doc.setFontSize(26);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(142, 68, 173);
+    doc.text(userName, 105, 90, null, null, 'center');
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'normal');
+    if (isFinal) {
+        doc.text("Por la exitosa conquista de", 105, 120, null, null, 'center');
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.text("El Reto de las Series", 105, 135, null, null, 'center');
+    } else {
+        doc.text("Por el dominio absoluto de", 105, 120, null, null, 'center');
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.text(chapter.title, 105, 135, null, null, 'center');
+    }
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'italic');
+    doc.text(`Fecha de finalización: ${today}`, 105, 160, null, null, 'center');
+    doc.text("Calculador del Infinito", 60, 220, null, null, 'center');
+    doc.line(20, 210, 100, 210);
+    doc.save(`${isFinal ? 'Certificado_Series_Final' : 'Certificado_Series_' + (chapterIndex + 1)}_${userName}.pdf`);
+}
+
+// =================================================================================
+// MOTOR DEL JUEGO
+// =================================================================================
+let gameInterval, gameTimerInterval;
+let gameCanvas, ctx;
+let gameActive = false;
+let gameScore = 0;
+let gameTime = 30;
+let gameObjects = [];
+let gameConfig = {};
+let currentEventListeners = [];
+
+function resizeCanvas() {
+    if (!gameCanvas) return;
+    gameCanvas.width = gameCanvas.clientWidth;
+    gameCanvas.height = gameCanvas.clientHeight;
+    if(gameActive) renderGame();
+}
+
+function getEventCoordinates(event) {
+    const rect = gameCanvas.getBoundingClientRect();
+    let x, y;
+    if (event.touches && event.touches.length > 0) {
+        x = event.touches[0].clientX - rect.left;
+        y = event.touches[0].clientY - rect.top;
+    } else {
+        x = event.clientX - rect.left;
+        y = event.clientY - rect.top;
+    }
+    return { x, y };
+}
+
+function cleanupEventListeners() {
+    currentEventListeners.forEach(({ event, handler }) => {
+        window.removeEventListener(event, handler);
+        gameCanvas.removeEventListener(event, handler);
+    });
+    currentEventListeners = [];
+}
+
+function startGame() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    gameConfig = chapter.game;
+    gameCanvas = document.getElementById('game-canvas');
+    ctx = gameCanvas.getContext('2d');
+    document.getElementById('game-title').textContent = gameConfig.title;
+    resetGameState();
+    setupGameType();
+    showScreen('gameScreen');
+    setTimeout(() => {
+        resizeCanvas();
+        gameActive = true;
+        gameInterval = setInterval(gameLoop, 1000 / 60);
+        gameTimerInterval = setInterval(updateTimer, 1000);
+    }, 100);
+}
+
+function resetGameState() {
+    gameScore = 0;
+    gameTime = 30;
+    gameObjects = [];
+    document.getElementById('game-score').textContent = gameScore;
+    document.getElementById('game-timer').textContent = gameTime;
+    if (gameInterval) clearInterval(gameInterval);
+    if (gameTimerInterval) clearInterval(gameTimerInterval);
+    cleanupEventListeners();
+}
+
+function gameLoop() {
+    if (!gameActive) return;
+    updateGame();
+    renderGame();
+}
+
+function updateTimer() {
+    if (!gameActive) return;
+    gameTime--;
+    document.getElementById('game-timer').textContent = gameTime;
+    if (gameTime <= 0) endGame(false);
+}
+
+function updateGame() {
+    if (!gameCanvas || !ctx) return;
+    switch (gameConfig.type) {
+        case 'collecting': updateCollecting(); break;
+        case 'balancing': break;
+    }
+}
+
+function renderGame() {
+    if (!gameCanvas || !ctx) return;
+    ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    switch (gameConfig.type) {
+        case 'collecting': renderCollecting(); break;
+        case 'balancing': renderBalancing(); break;
+    }
+}
+
+function endGame(isWin) {
+    gameActive = false;
+    clearInterval(gameInterval);
+    clearInterval(gameTimerInterval);
+    cleanupEventListeners();
+    if (isWin) {
+        const chapterIndex = gameState.currentChapter;
+        gameState.chapters[chapterIndex].gamePassed = true;
+        if (chapterIndex + 1 < gameState.chapters.length) {
+            gameState.chapters[chapterIndex + 1].unlocked = true;
+        }
+        showScreen('certificateScreen');
+    } else {
+        showMessage("Tiempo agotado. La simulación ha fallado. Debes reiniciar la misión.", () => {
+            loadChapter(gameState.currentChapter);
+        });
+    }
+}
+
+function setupGameType() {
+    const addGameListener = (event, handler) => {
+        gameCanvas.addEventListener(event, handler);
+        currentEventListeners.push({ event, handler });
+    };
+    const addWindowListener = (event, handler) => {
+        window.addEventListener(event, handler);
+        currentEventListeners.push({ event, handler });
+    };
+
+    switch (gameConfig.type) {
+        case 'collecting':
+            setupCollectingPlayer();
+            addWindowListener('keydown', handleCollectingKeyDown);
+            const moveHandler = (e) => { e.preventDefault(); handleCollectingTouch(e); };
+            addGameListener('touchmove', moveHandler);
+            addGameListener('mousemove', moveHandler);
+            break;
+        case 'balancing':
+            setupBalancing();
+            const down = (e) => { e.preventDefault(); handleBalancingMouseDown(e); };
+            const move = (e) => { e.preventDefault(); handleBalancingMouseMove(e); };
+            const up = (e) => { e.preventDefault(); handleBalancingMouseUp(e); };
+            addGameListener('mousedown', down);
+            addGameListener('mousemove', move);
+            addGameListener('mouseup', up);
+            addGameListener('touchstart', down);
+            addGameListener('touchmove', move);
+            addGameListener('touchend', up);
+            break;
+    }
+}
+
+// --- Lógica Específica por Tipo de Juego ---
+
+// 1. Collecting (Capítulo 2: Identificador de Series)
+let player, seriesProblem;
+function setupCollectingPlayer() {
+    player = {
+        x: gameCanvas.width / 2 - 25,
+        y: gameCanvas.height - 60,
+        width: gameCanvas.width / 15,
+        height: gameCanvas.width / 15,
+        speed: 15
+    };
+    generateNewSeries();
+}
+
+function generateNewSeries() {
+    const sequence = [];
+    let type;
+    const a1 = Math.floor(Math.random() * 10) + 1;
+    if (Math.random() > 0.5) {
+        // Aritmética
+        type = 'ARITMÉTICA';
+        const d = Math.floor(Math.random() * 5) + 1;
+        for (let i = 0; i < 4; i++) {
+            sequence.push(a1 + i * d);
+        }
+    } else {
+        // Geométrica
+        type = 'GEOMÉTRICA';
+        const r = Math.floor(Math.random() * 2) + 2; // r=2 or 3
+        for (let i = 0; i < 4; i++) {
+            sequence.push(a1 * Math.pow(r, i));
+        }
+    }
+    seriesProblem = {
+        type: type,
+        text: sequence.join(', ') + '...'
+    };
+    document.getElementById('game-instruction').textContent = seriesProblem.text;
+    gameObjects = []; // Clear old objects
+    generateCollectible();
+}
+
+function generateCollectible() {
+    const w = gameCanvas.width;
+    const h = gameCanvas.height;
+    const size = w / 8;
+    // Genera ambos coleccionables a la vez
+    gameObjects.push({
+        text: 'ARITMÉTICA',
+        x: w * 0.25 - size/2,
+        y: -size,
+        width: size, height: size/2, speed: Math.random() * 1 + 1.5,
+        isCorrect: seriesProblem.type === 'ARITMÉTICA'
+    });
+    gameObjects.push({
+        text: 'GEOMÉTRICA',
+        x: w * 0.75 - size/2,
+        y: -size * 2, // Empieza un poco más tarde
+        width: size, height: size/2, speed: Math.random() * 1 + 1.5,
+        isCorrect: seriesProblem.type === 'GEOMÉTRICA'
+    });
+}
+
+function updateCollecting() {
+    gameObjects.forEach((obj, index) => {
+        obj.y += obj.speed;
+        if (player.x < obj.x + obj.width && player.x + player.width > obj.x && player.y < obj.y + obj.height && player.y + player.height > obj.y) {
+            if (obj.isCorrect) {
+                gameScore += 10;
+                generateNewSeries(); // Genera un nuevo problema
+            } else {
+                gameScore -= 5;
+            }
+            document.getElementById('game-score').textContent = gameScore;
+            // No se remueve el objeto, se genera un problema nuevo que borra los viejos
+        }
+        if (obj.y > gameCanvas.height) {
+            // Si los objetos salen de la pantalla, se genera un problema nuevo
+             generateNewSeries();
+        }
+    });
+    if (gameScore >= 50) endGame(true);
+}
+function renderCollecting() {
+    ctx.fillStyle = '#8e44ad';
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+    gameObjects.forEach(obj => {
+        ctx.fillStyle = '#f1c40f'; // Color amarillo para las fichas
+        ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+        ctx.fillStyle = '#000';
+        ctx.font = `${obj.height * 0.4}px "Press Start 2P"`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(obj.text, obj.x + obj.width / 2, obj.y + obj.height / 2);
+    });
+}
+function handleCollectingKeyDown(event) {
+    if (!gameActive) return;
+    if (event.key === 'ArrowLeft') player.x -= player.speed;
+    else if (event.key === 'ArrowRight') player.x += player.speed;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > gameCanvas.width) player.x = gameCanvas.width - player.width;
+}
+function handleCollectingTouch(event) {
+    if (!gameActive || !player) return;
+    const { x } = getEventCoordinates(event);
+    player.x = x - player.width / 2;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > gameCanvas.width) player.x = gameCanvas.width - player.width;
+}
+
+// 2. Balancing (Capítulo 1: Calculadora Sigma)
+let sigmaProblem, balanceBox, draggableValues, draggedValue;
+function setupBalancing() { 
+    const i = Math.floor(Math.random() * 2) + 1; // 1 or 2
+    const n = i + Math.floor(Math.random() * 2) + 1; // i+2 or i+3
+    const a = Math.floor(Math.random() * 5) + 1; // 1 to 5
+    const funcText = `${a}i`;
+    let sum = 0;
+    for(let j = i; j <= n; j++) {
+        sum += a * j;
+    }
+    sigmaProblem = {
+        i: i, n: n, funcText: funcText, solution: sum
+    };
+
+    balanceBox = { x: 0, y: 0, width: 0, height: 0, value: null, label: '= ?' };
+    draggableValues = [];
+    const options = [sum, sum - a, sum + a, sum + 1].filter((v, idx, arr) => arr.indexOf(v) === idx && v > 0);
+    options.sort(() => Math.random() - 0.5);
+    options.forEach((val) => {
+        draggableValues.push({ value: val, x: 0, y: 0, startX: 0, startY: 0, radius: 0, isDragging: false });
+    });
+    draggedValue = null;
+    document.getElementById('game-instruction').textContent = "Calcula la sumatoria";
+}
+function renderBalancing() { 
+    const w = gameCanvas.width;
+    const h = gameCanvas.height;
+    const centerX = w / 2;
+    ctx.clearRect(0, 0, w, h);
+    
+    // Draw Sigma Notation
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    
+    // Límite superior n
+    ctx.font = `${w / 25}px "Press Start 2P"`;
+    ctx.fillText(sigmaProblem.n, centerX, h * 0.3);
+    
+    // Símbolo Sigma
+    ctx.font = `${w / 8}px "Press Start 2P"`;
+    ctx.fillText('Σ', centerX, h * 0.45);
+    
+    // Límite inferior i=k
+    ctx.font = `${w / 25}px "Press Start 2P"`;
+    ctx.fillText(`i=${sigmaProblem.i}`, centerX, h * 0.58);
+
+    // Expresión f(i)
+    ctx.font = `${w / 15}px "Press Start 2P"`;
+    ctx.fillText(sigmaProblem.funcText, centerX + w/8, h * 0.45);
+    
+    // Draw Drop Box
+    const box = balanceBox;
+    box.width = w / 4; box.height = h / 6;
+    box.x = w / 2 - box.width / 2; box.y = h * 0.75;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = `${w / 25}px "Press Start 2P"`;
+    ctx.fillText(box.label, box.x + box.width / 2, box.y - 15);
+    if (box.value !== null) {
+        ctx.font = `${w / 15}px "Press Start 2P"`;
+        ctx.fillText(box.value, box.x + box.width / 2, box.y + box.height / 2);
+    }
+
+    // Draw Draggable Values
+    draggableValues.forEach((val, i) => {
+        val.radius = w / 20;
+        if (!val.isDragging) {
+            val.x = (w / (draggableValues.length + 1)) * (i + 1);
+            val.y = h * 0.15;
+            val.startX = val.x; val.startY = val.y;
+        }
+        ctx.beginPath();
+        ctx.arc(val.x, val.y, val.radius, 0, Math.PI * 2);
+        ctx.fillStyle = val.isDragging ? 'green' : '#8e44ad';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = `${val.radius * 0.7}px "Press Start 2P"`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(val.value, val.x, val.y);
+    });
+}
+function handleBalancingMouseDown(event) {
+    if (!gameActive) return;
+    const { x, y } = getEventCoordinates(event);
+    draggableValues.forEach(val => {
+        const distance = Math.sqrt((x - val.x) ** 2 + (y - val.y) ** 2);
+        if (distance < val.radius) {
+            draggedValue = val;
+            val.isDragging = true;
+        }
+    });
+}
+function handleBalancingMouseMove(event) {
+    if (!draggedValue) return;
+    const { x, y } = getEventCoordinates(event);
+    draggedValue.x = x;
+    draggedValue.y = y;
+}
+function handleBalancingMouseUp(event) {
+    if (!draggedValue) return;
+    const box = balanceBox;
+    if (draggedValue.x > box.x && draggedValue.x < box.x + box.width && draggedValue.y > box.y && draggedValue.y < box.y + box.height) {
+        box.value = draggedValue.value;
+        checkBalanceSolution();
+    } else {
+        draggedValue.x = draggedValue.startX;
+        draggedValue.y = draggedValue.startY;
+    }
+    draggedValue.isDragging = false;
+    draggedValue = null;
+}
+function checkBalanceSolution() {
+    if (balanceBox.value === sigmaProblem.solution) {
+        gameScore++;
+        document.getElementById('game-score').textContent = gameScore;
+        if (gameScore >= 3) {
+            endGame(true);
+        } else {
+            showMessage("¡Correcto! Siguiente problema.", setupBalancing);
+        }
+    } else {
+        gameTime -= 10;
+        document.getElementById('game-timer').textContent = gameTime;
+        if (gameTime > 0) {
+            showMessage(`Incorrecto. La respuesta era ${sigmaProblem.solution}.`, setupBalancing);
+        }
+    }
+}
+
+
+// =================================================================================
+// INICIALIZACIÓN
+// =================================================================================
+window.onload = () => {
+    initializeGameState();
+    document.getElementById('start-button').addEventListener('click', () => {
+        const nameInput = document.getElementById('name-input');
+        if (nameInput.value.trim() === '') {
+            showMessage("Se requiere un alias para la misión.");
+        } else {
+            gameState.userName = nameInput.value.trim();
+            loadChapter(0);
+        }
+    });
+    document.getElementById('start-quiz-button').addEventListener('click', startQuiz);
+    document.getElementById('submit-quiz-button').addEventListener('click', submitQuiz);
+    document.getElementById('download-cert-button').addEventListener('click', () => generateCertificate(false));
+    document.getElementById('next-chapter-button').addEventListener('click', () => loadChapter(gameState.currentChapter + 1));
+    document.getElementById('download-final-cert-button').addEventListener('click', () => generateCertificate(true));
+    window.addEventListener('resize', resizeCanvas, false);
+};
+
+</script>
+</body>
+</html>
